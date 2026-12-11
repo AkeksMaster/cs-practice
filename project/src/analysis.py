@@ -1,29 +1,48 @@
-def total_revenue(rows):
+def total_population(rows):
     total = 0
     for row in rows:
-        total += row["revenue"]
+        total += row["population"]
     return total
 
 
-def revenue_by(rows, column):
+def population_by_district(rows):
     result = {}
     for row in rows:
-        name = row[column]
-        if name not in result:
-            result[name] = 0
-        result[name] += row["revenue"]
+        district = row["district"]
+        if district not in result:
+            result[district] = 0
+        result[district] += row["population"]
     return result
 
 
-def largest_group(groups):
-    best_name = ""
-    best_total = -1
-    for name in groups:
-        if groups[name] > best_total:
-            best_total = groups[name]
-            best_name = name
-    return best_name, best_total
+def foundation_periods(rows):
+    result = {}
+    for row in rows:
+        year = row["foundation_year"]
+        period = year // 100 * 100
+        if year < 1000:
+            period = 900
+        if period not in result:
+            result[period] = 0
+        result[period] += 1
+    return result
 
 
-def average_purchase(rows):
-    return total_revenue(rows) / len(rows)
+def period_label(period):
+    if period == 900:
+        return "до 1000"
+    return str(period) + "–" + str(period + 99)
+
+
+def population(row):
+    return row["population"]
+
+
+def foundation_year(row):
+    return row["foundation_year"]
+
+
+def city_age(year):
+    if year < 0:
+        return 2026 - year - 1
+    return 2026 - year

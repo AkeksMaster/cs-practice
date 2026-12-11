@@ -1,91 +1,63 @@
-from load_data import load_data
-from analysis import total_revenue, revenue_by, largest_group, average_purchase
+from pathlib import Path
+from load_data import load_data, save_csv
+from analysis import (total_population, population_by_district,
+                      foundation_periods, period_label, population,
+                      foundation_year)
 from numpy_part import numpy_results
 from graphs import save_graphs
 
 
-def money(number):
-    return f"{number:.2f} у. е."
-
-
 def main():
-    rows = load_data("data/source.csv")
+    folder = Path(__file__).resolve().parent.parent
+    rows = load_data(folder / "data/source.csv")
     if len(rows) < 100:
-        print("Ошибка: в CSV меньше 100 записей")
+        print("Ошибка: меньше 100 записей")
         return
 
-    categories = revenue_by(rows, "category")
-    cities = revenue_by(rows, "city")
-    months = revenue_by(rows, "month")
-
-    top_category, category_amount = largest_group(categories)
-    top_city, city_amount = largest_group(cities)
-    top_month, month_amount = largest_group(months)
-    total = total_revenue(rows)
-    average = average_purchase(rows)
-    difference = cities["Yangon"] - cities["Mandalay"]
+    districts = population_by_district(rows)
+    periods = foundation_periods(rows)
+    top = sorted(rows, key=population, reverse=True)
+    oldest = min(rows, key=foundation_year)
+    district = max(districts, key=districts.get)
+    period = max(periods, key=periods.get)
+    total = total_population(rows)
     numbers = numpy_results(rows)
 
     answers = [
-        "Строк в CSV: " + str(len(rows)),
-        "Общая выручка: " + money(total),
-        "Категория-лидер: " + top_category + " (" + money(category_amount) + ")",
-        "Город-лидер: " + top_city + " (" + money(city_amount) + ")",
-        "Месяц-лидер: " + top_month + " (" + money(month_amount) + ")",
-        "Разница Yangon минус Mandalay: " + money(difference),
-        "Средняя выручка с покупки: " + money(average),
+        f"Городов в CSV: {len(rows)}",
+        f"Суммарное население по справочнику: {total}",
+        f"Самый крупный город: {top[0]['city']} ({top[0]['population']})",
+        f"Округ-лидер: {district} ({districts[district]})",
+        f"Самый частый период основания: {period_label(period)} ({periods[period]} городов)",
+        f"Самый ранний год основания: {oldest['city']} ({oldest['foundation_year']})",
+        f"Разница Москва и Санкт-Петербург: {top[0]['population'] - top[1]['population']}",
+        f"Среднее население города: {numbers['mean']:.2f}",
+        f"Коэффициент корреляции возраста и населения: {numbers['correlation']:.3f}",
         "",
-        "Выручка по месяцам:",
+        "Население по округам:",
     ]
+    for name in sorted(districts, key=districts.get, reverse=True):
+        answers.append(f"{name}: {districts[name]}")
 
-    for month in sorted(months):
-        answers.append(month + ": " + money(months[month]))
+    answers.extend([
+        "", "NumPy:",
+        f"Форма массива населения: {numbers['shape']}",
+        f"Среднее население: {numbers['mean']:.2f}",
+        f"Максимальное население: {numbers['maximum']}",
+        f"Городов выше среднего: {numbers['above_average']}",
+        f"Форма таблицы [население, год основания]: {numbers['table_shape']}",
+        f"Первые 3 строки: {numbers['table_slice']}",
+    ])
 
-    answers.append("")
-    answers.append("Выручка по городам:")
-    for city in sorted(cities):
-        answers.append(city + ": " + money(cities[city]))
-
-    answers.append("")
-    answers.append("NumPy:")
-    answers.append("Форма массива цен: " + str(numbers["shape"]))
-    answers.append("Средняя цена: " + money(numbers["mean"]))
-    answers.append("Максимальная цена: " + money(numbers["maximum"]))
-    answers.append("Цен выше среднего: " + str(numbers["above_average"]))
-    answers.append("Форма таблицы [цена, количество]: " + str(numbers["table_shape"]))
-    answers.append("Первые 3 строки и 2 столбца: " + str(numbers["table_slice"]))
-
-    with open("results/answers.txt", "w", encoding="utf-8") as file:
+    (folder / "results").mkdir(exist_ok=True)
+    (folder / "charts").mkdir(exist_ok=True)
+    with open(folder / "results/answers.txt", "w", encoding="utf-8") as file:
         for line in answers:
             print(line)
             file.write(line + "\n")
 
-    save_graphs(rows, categories, months)
-
-    report = [
-        "# Отчёт по анализу продаж супермаркета",
-        "",
-        "**Вопрос:** Какие категории, города и месяцы дают больше выручки?",
-        "",
-        "## Пять выводов",
-        "1. Всего покупок: " + str(len(rows)) + ", общая выручка: " + money(total) + ".",
-        "2. Категория-лидер: " + top_category + " — " + money(category_amount) + ".",
-        "3. Самый доходный город: " + top_city + " — " + money(city_amount) + ".",
-        "4. Лучший месяц: " + top_month + " — " + money(month_amount) + ".",
-        "5. Средняя выручка с покупки: " + money(average) + ". Разница Yangon и Mandalay: " + money(difference) + ".",
-        "",
-        "## Ограничение данных",
-        "В CSV только январь–март 2019 года и три города. Поэтому нельзя делать выводы обо всех годах и магазинах.",
-        "",
-        "## Метод",
-        "Выручка рассчитана по каждой покупке: Unit price * Quantity (без налога).",
-        "",
-    ]
-    with open("report.md", "w", encoding="utf-8") as file:
-        for line in report:
-            file.write(line + "\n")
-
-    print("\nГотово: answers.txt, 4 графика и report.md")
+    save_csv(rows, folder / "data/cities.csv")
+    save_graphs(rows, districts, periods, folder / "charts")
 
 
 if __name__ == "__main__":
