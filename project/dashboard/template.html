@@ -1,0 +1,59 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Успею за кофе? · Old Faithful</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:3vw;background:#091724;color:#f6f1df;font:16px Arial,sans-serif}
+header,section,.row,.bar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:space-between}
+header{color:#51dfc4;font:bold 12px monospace;letter-spacing:2px;border-bottom:1px solid #335064;padding-bottom:18px}
+h1{font-size:clamp(36px,5vw,68px);letter-spacing:-.05em;margin:28px 0 8px}p,small,th{color:#afc6cf;font-weight:400;line-height:1.55}
+section{margin:28px 0}article{padding:24px;background:#102537;border:1px solid #254052;border-radius:20px;flex:1;min-width: min(100%,400px);align-self:stretch}
+h2{font-size:19px;margin:0 0 20px}select,button{padding:10px 14px;border:1px solid #456076;border-radius:8px;color:inherit;background:#102537;font:inherit}
+input{accent-color:#51dfc4;width:180px;vertical-align:middle}output,strong{color:#51dfc4}strong{font-size:34px;display:block;margin:6px 0}
+.bar{margin:16px 0;gap:8px}.bar div{height:12px;background:#284050;border-radius:5px;width:100%}i{display:block;height:100%;border-radius:5px}
+#pie{width:156px;height:156px;border-radius:100%;display:grid;place-items:center}#center{background:#102537;width:112px;height:112px;border-radius:100%;display:grid;place-items:center;font-size:26px;font-weight:bold}
+table{width:100%;text-align:right;border-collapse:collapse;font-size:14px}td,th{padding:10px 2px;border-bottom:1px solid #284050}td:first-child,th:first-child{text-align:left}
+svg{width:100%}button{cursor:pointer}label{font-size:15px}footer{font:13px monospace;color:#afc6cf}
+</style>
+<header>OLD FAITHFUL &nbsp; / &nbsp; ЙЕЛЛОУСТОН <span>ПОЛЕВОЙ ЖУРНАЛ &nbsp; 01</span></header>
+<h1>Успею за кофе?</h1><p>Выбери минуту возвращения и проверь, сколько раз гейзер опередил бы тебя.</p>
+<section><label>Извержение &nbsp;<select id="kind"><option>Все</option><option>Короткое</option><option>Среднее</option><option>Длинное</option></select></label>
+<label>Отрезок &nbsp;<select id="block"><option>Все</option></select></label>
+<label>Вернусь через <output id="mins"></output> мин <input id="time" type="range" min="40" max="100" value="60"></label><button id="reset">Сбросить</button></section>
+<section><article><h2>Вернулись вовремя</h2><div class="row"><div id="pie"><div id="center"></div></div><div id="stats"></div></div></article>
+<article><h2>Средний интервал по группам</h2><div id="bars"></div><small>Шкала от 0 до 100 минут</small></article></section>
+<section><article><h2>Ритм по отрезкам · минуты</h2><svg id="line" viewBox="0 0 480 172"></svg><small>В каждом исходном отрезке 16 записей. Пунктир отмечает время возвращения.</small></article>
+<article><h2>Сколько минут осталось в запасе?</h2><table><thead><tr><th>Извержение</th><th>Всего</th><th>Опоздали</th><th>Запас, мин</th></tr></thead><tbody id="details"></tbody></table><p>Средний запас равен интервалу до следующего извержения за вычетом времени возвращения.</p></article></section>
+<footer>R datasets · faithful / 272 наблюдения · Границы групп 2,5 и 3,5 минуты · Равенство считается успехом.</footer>
+<script>
+const data=DATA_HERE, el=id=>document.getElementById(id), kinds=['Короткое','Среднее','Длинное'],colors=['#ff8668','#ffd379','#51dfc4'];
+const blocks=Array.from({length:17},(_,i)=>i+1);
+for(const b of blocks)el('block').add(new Option(b,b));
+const avg=g=>g.reduce((s,r)=>s+r.waiting,0)/g.length;
+function draw(){
+ const t=+el('time').value,k=el('kind').value,b=el('block').value;
+ const rows=data.filter(r=>(k==='Все'||r.kind===k)&&(b==='Все'||r.block==b));
+ const late=g=>g.filter(r=>r.waiting<t).length, ok=rows.length-late(rows), pct=rows.length?100*ok/rows.length:0;
+ el('mins').value=t;
+ el('center').textContent=rows.length?pct.toFixed(1)+'%':'—';
+ el('pie').style.background=rows.length?'conic-gradient(#51dfc4 '+pct+'%,#ff8668 0)':'#284050';
+ el('stats').innerHTML=rows.length?'<small>Успели</small><strong>'+ok+' из '+rows.length+'</strong><span style="color:#ff8668">Опоздали · '+late(rows)+'</span>':'Нет наблюдений';
+ el('bars').innerHTML='';el('details').innerHTML='';
+ kinds.forEach((name,i)=>{
+ const g=rows.filter(r=>r.kind===name);if(!g.length)return;
+ el('bars').innerHTML+='<div class="bar">'+name+'<b>'+avg(g).toFixed(1)+' мин</b><div><i style="background:'+colors[i]+';width:'+avg(g)+'%"></i></div></div>';
+ el('details').innerHTML+='<tr><td>'+name+'</td><td>'+g.length+'</td><td>'+late(g)+'</td><td>'+(avg(g)-t).toFixed(1)+'</td></tr>';
+ });
+ const y=v=>140-2*(v-40);
+ let s='',prev=null;
+ for(const n of [40,60,80,100])s+='<path stroke="#345066" d="M35 '+y(n)+'H470"/><text x="0" y="'+(y(n)+4)+'">'+n+'</text>';
+ s+='<path stroke="#ffd379" stroke-dasharray="5 5" d="M35 '+y(t)+'H470"/>';
+ for(const n of blocks){
+ const g=rows.filter(r=>r.block===n),x=43+26*(n-1);
+ s+='<text x="'+x+'" y="163" text-anchor="middle">'+n+'</text>';
+ if(!g.length){prev=null;continue}
+ const v=y(avg(g));if(prev)s+='<path stroke="#51dfc4" stroke-width="2" d="M'+prev+' L'+x+' '+v+'"/>';
+ s+='<circle fill="#51dfc4" cx="'+x+'" cy="'+v+'" r="4"><title>'+avg(g).toFixed(2)+' мин</title></circle>';prev=x+' '+v;
+ }
+ el('line').innerHTML='<g font-size="12" fill="#afc6cf">'+s+'</g>';
+}
+document.oninput=draw;el('reset').onclick=()=>{el('block').selectedIndex=el('kind').selectedIndex=0;el('time').value=60;draw()};draw();
+</script></html>
